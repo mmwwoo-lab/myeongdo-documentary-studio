@@ -27,7 +27,25 @@ async def ai(request):
                 if not text:raise ValueError('대본 응답 없음')
                 return web.json_response({'text':text})
     except Exception as e:return web.json_response({'error':'제작 실패: '+type(e).__name__},status=502)
-async def home(request):return web.FileResponse(ROOT/'index.html')
+# Serve only the existing production pages and the files linked from the newsroom.
+SITE_FILES = (
+    'index.html', 'documentary-v4.html', 'studio-v3.2.html',
+    'README.documentary-v4.md', 'SKILL.md', 'PRODUCTION-ORDER-2026-1129-02.md',
+    'QC-2026-1129-01.md', 'assets/news.css', 'assets/news.js', 'assets/news-studio.webp',
+)
+async def home(request):
+    return web.FileResponse(ROOT/'index.html')
+
+def site_file(path):
+    async def send(request):
+        return web.FileResponse(ROOT/path)
+    return send
+
 def app():
-    a=web.Application(middlewares=[local_only]);a.router.add_get('/',home);a.router.add_post('/api/{kind}',ai);return a
+    a=web.Application(middlewares=[local_only])
+    a.router.add_get('/',home)
+    for path in SITE_FILES:
+        a.router.add_get('/'+path,site_file(path))
+    a.router.add_post('/api/{kind}',ai)
+    return a
 if __name__=='__main__':web.run_app(app(),host='127.0.0.1',port=8781)
